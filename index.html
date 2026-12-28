@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ひとり感想戦</title>
+<meta name="claude:search" content="将棋の棋譜を貼り付けると、端末の中の将棋AIがすぐに全手を解析するページ。勝率グラフ、悪手の一覧、最善手の矢印、読み筋の再生、盤上での検討ができる。黄色い将棋盤を中心にした画面。将棋の棋譜解析、感想戦、検討ツール。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="感想戦">
+<meta name="theme-color" content="#f4c452" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#33270d" media="(prefers-color-scheme:dark)">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--field:light-dark(#f4c452,#33270d);--bg:light-dark(#fff,#13110e);--ink:light-dark(#1b1610,#f6ead0);--soft:light-dark(#5d5340,#c0b290);--line:light-dark(#d9cfb8,#403723);--red:light-dark(#c4200f,#ff7a63);--board:light-dark(#fbdc88,#c8983c);--bline:#3a2a08;--piece:light-dark(#fff6da,#f3dfae);--paper:light-dark(#fffaf0,#211c13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;overflow-x:clip}
+h1,h2,.min{font-family:"Shippori Mincho B1","Hiragino Mincho ProN",serif;font-weight:800;line-height:1.3;margin:0}
+.w{max-width:520px;margin:auto;padding:0 16px}
+button,select,textarea,.file{font:inherit;font-weight:500;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:6px;min-height:44px;padding:8px 12px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.35}button[aria-pressed=true],.on{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+#top{background:var(--field);padding:14px 0 18px}
+#top header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-size:22px}
+#eng{font-size:13px;color:var(--ink);text-align:right}
+#in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:10px 0 0}
+#clip{width:100%;min-height:54px;margin-top:10px;font-size:18px;font-weight:700;background:var(--red);border-color:var(--red);color:light-dark(#fff,#1b1610)}
+#kifu{height:48px;resize:none;line-height:1.35;font-size:16px;padding:11px 12px;overflow:hidden;cursor:text}
+#kifu::placeholder{color:var(--soft);opacity:1}
+.file{display:grid;place-items:center;position:relative}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+#msg{margin:8px 0 0;font-size:14px}
+#msg.err{background:var(--red);color:light-dark(#fff,#1b1610);padding:8px 12px;border-radius:6px;font-weight:700}
+#head{font-size:clamp(22px,6.2vw,30px);margin:14px 0 2px;text-wrap:balance}
+#sub{margin:0;font-size:14px}
+#side{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:10px 0 0}
+#side button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;min-height:44px;background:transparent}
+#side button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#1b1610)}
+#side button:first-child{border-radius:6px 0 0 6px}#side button:last-child{border-radius:0 6px 6px 0;border-left:0}
+#bar{height:6px;background:color-mix(in srgb,var(--ink) 18%,transparent);margin-top:10px;border-radius:3px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--red)}
+#graph{display:block;width:100%;height:104px;margin-top:10px;touch-action:pan-y;cursor:pointer}
+#graph text{font-size:13px;fill:var(--ink)}
+</style>
+<section id="top"><div class="w">
+<header><h1>ひとり感想戦</h1><div id="eng" role="status">AIを準備中</div></header>
+<button id="clip" hidden>コピーした棋譜を解析</button>
+<div id="in"><textarea id="kifu" aria-label="棋譜の貼り付け欄" placeholder="ここに棋譜をペースト" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><label class="file">ファイル<input type="file" id="file" aria-label="棋譜ファイルを選ぶ"></label></div>
+<p id="msg" role="status" hidden></p>
+<h2 id="head"></h2><p id="sub"></p>
+<div id="side" role="group" aria-label="自分はどちらか"><button id="sb"></button><button id="sw"></button></div>
+<div id="bar" hidden><i></i></div>
+<svg id="graph" role="img" aria-label="自分の勝率グラフ"></svg>
+<style>
+#play{margin-top:8px}
+.hand{display:flex;align-items:center;gap:4px;min-height:40px;font-size:14px}
+.hand b{font-weight:700;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hand button{border:0;background:none;padding:0;min-height:40px;display:flex;align-items:center;gap:1px;font-weight:700}
+.hand .pc{width:30px;height:33px;font-size:19px}
+#bw{display:grid;grid-template-columns:minmax(0,1fr) 18px;position:relative}
+#files{display:grid;grid-template-columns:repeat(9,1fr);text-align:center;font-size:13px;line-height:18px}
+#ranks{grid-column:2;grid-row:2;display:grid;grid-template-rows:repeat(9,1fr);align-items:center;text-align:center;font-size:13px}
+#boardbox{grid-column:1;grid-row:2;position:relative;aspect-ratio:9/9.7}
+#board{position:absolute;inset:0;display:grid;grid-template:repeat(9,1fr)/repeat(9,1fr);background:var(--board);border:2px solid var(--bline)}
+#board button{border:0;border-right:1px solid var(--bline);border-bottom:1px solid var(--bline);border-radius:0;background:none;padding:0;min-height:0;display:grid;place-items:center}
+#board button:nth-child(9n){border-right:0}#board button:nth-child(n+73){border-bottom:0}
+#board .last{background:light-dark(#eeb02a,#a87414)}#board .sel,.hand .sel .pc{background:var(--ink)}
+#board .can{box-shadow:inset 0 0 0 3px #1b1610}
+.pc{width:88%;height:90%;display:grid;place-items:center;clip-path:polygon(50% 0,86% 15%,100% 100%,0 100%,14% 15%);background:var(--piece);color:#1b1610;font-family:"Shippori Mincho B1","Hiragino Mincho ProN",serif;font-weight:800;font-size:clamp(17px,5.6vw,28px);line-height:1;padding-top:8%}
+.pc.p{color:#c4200f}.up{transform:rotate(180deg)}
+#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#nav{display:grid;grid-template-columns:repeat(4,1fr) 1.5fr;gap:6px;margin-top:10px}
+#nav button{padding:0;font-size:18px;height:48px}#nav #bad{font-size:14px;font-weight:700}
+</style>
+<div id="play">
+<div class="hand" id="h1"></div>
+<div id="bw"><div id="files"></div><div id="boardbox"><div id="board"></div><svg id="arrows" viewBox="0 0 90 97" preserveAspectRatio="none" aria-hidden="true"></svg></div><div id="ranks"></div></div>
+<div class="hand" id="h2"></div>
+<div id="nav"><button id="first" aria-label="最初へ">⏮&#xFE0E;</button><button id="prev" aria-label="1手戻る">◀&#xFE0E;</button><button id="next" aria-label="1手進む">▶&#xFE0E;</button><button id="last" aria-label="最後へ">⏭&#xFE0E;</button><button id="bad">次の悪手</button></div>
+</div>
+</div></section>
+<style>
+#card{padding:16px 0 4px}
+#card h2{font-size:20px}
+.mv{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;text-align:left;margin-top:8px;padding:8px 12px;min-height:56px}
+.mv span{font-size:14px}.mv strong{font-size:20px}.mv em{font-style:normal;font-weight:700;font-size:16px;text-align:right;line-height:1.25}
+.mv.best{background:var(--red);border-color:var(--red);color:light-dark(#fff,#1b1610)}
+#pv{margin:10px 0 0;font-size:15px;line-height:1.9}
+#pv button{border:0;background:none;padding:2px 4px;min-height:32px;font-size:15px;border-bottom:1.5px solid var(--line);border-radius:0;margin-right:4px}
+#pv button.on{background:var(--ink);color:var(--bg)}
+#vbar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:10px}
+section.b{border-top:1.5px solid var(--line);padding:18px 0;margin-top:18px}
+section.b h2{font-size:20px;margin-bottom:4px}
+.row{display:grid;grid-template-columns:3.6em minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:8px 0;min-height:56px}
+.row strong{font-size:18px}.row small{display:block;font-size:14px;color:var(--soft)}.row em{font-style:normal;font-weight:700;color:var(--red);text-align:right}
+.none{color:var(--soft);margin:6px 0}
+summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+summary::before{content:"＋";margin-right:8px}[open]>summary::before{content:"−"}
+#all{columns:2;column-gap:16px}#all button{display:flex;justify-content:space-between;gap:4px;width:100%;border:0;border-radius:0;background:none;padding:6px 2px;font-size:14px;break-inside:avoid}#all button.on{background:var(--ink);color:var(--bg)}#all i{font-style:normal;color:var(--red);font-weight:700}#all .on i{color:inherit}
+.hist{display:grid;grid-template-columns:minmax(0,1fr) 44px}.hist .row{grid-template-columns:minmax(0,1fr) auto}.hist .x{border:0;background:none;padding:0;font-size:20px}
+.set{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px}.set input{width:26px;height:26px;accent-color:var(--red)}
+ol{padding-left:1.4em;margin:6px 0}.fine{font-size:14px;color:var(--soft)}
+#prom{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:9}#prom div{background:var(--bg);padding:18px;border-radius:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px;width:260px}#prom p{grid-column:1/-1;margin:0;font-weight:700}
+</style>
+<div class="w">
+<section id="card" aria-live="polite"><h2 id="ct"></h2><div id="cb"></div><p id="pv"></p><div id="vbar" hidden><span class="fine">検討中（本譜から分岐）</span><button id="back">本譜に戻る</button></div></section>
+<section class="b"><h2 id="bt">自分の悪手</h2><div id="bads"></div></section>
+<section class="b"><details><summary>全部の手と勝率の変化</summary><div id="all"></div></details>
+<details id="hd"><summary>これまでの棋譜</summary><div id="hist"></div><p class="fine">この端末のブラウザに最近の30局まで残ります。</p></details></section>
+<section class="b"><h2>使い方</h2><ol><li>将棋クエストの棋譜画面のメニューから「棋譜を送る」→「コピー」</li><li>このページの「コピーした棋譜を解析」を押し、「ペースト」と出たら押す</li></ol><p style="margin:0">解析中は画面を開いたままにしてください。盤の駒を動かすと、その手の勝率も調べます。</p>
+<details><summary>共有メニューから直接解析する（初回だけ設定）</summary><p style="margin:0">「ショートカット」アプリで新しいショートカットを作り、次の順に並べます。</p><ol><li>「入力からテキストを取得」：入力は「ショートカットの入力」</li><li>「URLエンコード」：入力は1の結果</li><li>「URLを開く」：下のアドレスのすぐ後ろに2の結果をつなげる</li></ol><p id="addr" style="overflow-wrap:anywhere;font-weight:700;margin:6px 0"></p><button id="cp">アドレスをコピー</button><p>最後にショートカットの詳細で「共有シートに表示」をオンにします。次からは「棋譜を送る」でこのショートカットを選ぶと、解析が始まります。棋譜はアドレスの#より後ろに入るので、サーバーには送られません。</p></details></section>
+<section class="b"><h2>設定</h2>
+<label class="set">1手にかける時間<select id="ms"><option value="200">はやい（0.2秒）</option><option value="500" selected>ふつう（0.5秒）</option><option value="2000">じっくり（2秒）</option></select></label>
+<label class="set">最善手を隠して自分で考える<input type="checkbox" id="hide"></label>
+<p class="fine">勝率はAIの評価値から計算した目安です。直前より10%以上下がった手を疑問手、20%以上下がった手を悪手としています。棋譜は外部に送られず、解析はこの端末の中で行います。</p>
+<p class="fine">将棋AI: rsshogi SDK（ahoshogi 0.2.0 収録）と、やねうら王プロジェクト「つようら王11mini」。棋譜処理: tsshogi。いずれもMITライセンス。</p></section>
+</div>
+<div id="prom" hidden><div role="dialog" aria-label="成りますか"><p>成りますか？</p><button id="py">成る</button><button id="pn">成らない</button></div></div>
+</main>
+<script src="tsshogi.js"></script>
+<script>
+{
+const S=Shogi,$=i=>document.getElementById(i),SAMPLE={"kif":"先手：あなた\n後手：相手\n手合割：平手\n手数----指手---------消費時間--\n   1 ７八金(69)   ( 0:00/00:00:00)\n   2 ８四歩(83)   ( 0:00/00:00:00)\n   3 ３八銀(39)   ( 0:00/00:00:00)\n   4 ３二金(41)   ( 0:00/00:00:00)\n   5 ９六歩(97)   ( 0:00/00:00:00)\n   6 ７二銀(71)   ( 0:00/00:00:00)\n   7 ６八銀(79)   ( 0:00/00:00:00)\n   8 ９四歩(93)   ( 0:00/00:00:00)\n   9 ２六歩(27)   ( 0:00/00:00:00)\n  10 ４二玉(51)   ( 0:00/00:00:00)\n  11 ３六歩(37)   ( 0:00/00:00:00)\n  12 ６四歩(63)   ( 0:00/00:00:00)\n  13 ２五歩(26)   ( 0:00/00:00:00)\n  14 ８五歩(84)   ( 0:00/00:00:00)\n  15 ３七銀(38)   ( 0:00/00:00:00)\n  16 １四歩(13)   ( 0:00/00:00:00)\n  17 ５六歩(57)   ( 0:00/00:00:00)\n  18 ６三銀(72)   ( 0:00/00:00:00)\n  19 ５八金(49)   ( 0:00/00:00:00)\n  20 ８六歩(85)   ( 0:00/00:00:00)\n  21 同　歩(87)   ( 0:00/00:00:00)\n  22 ３四歩(33)   ( 0:00/00:00:00)\n  23 ４六銀(37)   ( 0:00/00:00:00)\n  24 ７四銀(63)   ( 0:00/00:00:00)\n  25 ８七金(78)   ( 0:00/00:00:00)\n  26 ９五歩(94)   ( 0:00/00:00:00)\n  27 同　歩(96)   ( 0:00/00:00:00)\n  28 ７五銀(74)   ( 0:00/00:00:00)\n  29 ９七角(88)   ( 0:00/00:00:00)\n  30 ９五香(91)   ( 0:00/00:00:00)\n  31 ９六歩打     ( 0:00/00:00:00)\n  32 ８八歩打     ( 0:00/00:00:00)\n  33 ２四歩(25)   ( 0:00/00:00:00)\n  34 同　歩(23)   ( 0:00/00:00:00)\n  35 ９八香(99)   ( 0:00/00:00:00)\n  36 ９六香(95)   ( 0:00/00:00:00)\n  37 ８八金(87)   ( 0:00/00:00:00)\n  38 ７四歩(73)   ( 0:00/00:00:00)\n  39 ４九玉(59)   ( 0:00/00:00:00)\n  40 ５二金(61)   ( 0:00/00:00:00)\n  41 ９四歩打     ( 0:00/00:00:00)\n  42 ９七香成(96) ( 0:00/00:00:00)\n  43 同　桂(89)   ( 0:00/00:00:00)\n  44 ４四歩(43)   ( 0:00/00:00:00)\n  45 ９三歩成(94) ( 0:00/00:00:00)\n  46 同　桂(81)   ( 0:00/00:00:00)\n  47 ９四歩打     ( 0:00/00:00:00)\n  48 ９六歩打     ( 0:00/00:00:00)\n  49 ３七銀(46)   ( 0:00/00:00:00)\n  50 ４三角打     ( 0:00/00:00:00)\n  51 ２四飛(28)   ( 0:00/00:00:00)\n  52 ８六飛(82)   ( 0:00/00:00:00)\n  53 ８七歩打     ( 0:00/00:00:00)\n  54 同　角成(43) ( 0:00/00:00:00)\n  55 ２五香打     ( 0:00/00:00:00)\n  56 ６五馬(87)   ( 0:00/00:00:00)\n  57 ２二飛成(24) ( 0:00/00:00:00)\n  58 同　銀(31)   ( 0:00/00:00:00)\n  59 同　香成(25) ( 0:00/00:00:00)\n  60 ８八飛(86)   ( 0:00/00:00:00)\n  61 ５一銀打     ( 0:00/00:00:00)\n  62 同　玉(42)   ( 0:00/00:00:00)\n  63 ４八銀(37)   ( 0:00/00:00:00)\n  64 ８九飛(88)   ( 0:00/00:00:00)\n  65 ６九角打     ( 0:00/00:00:00)\n  66 ２七飛打     ( 0:00/00:00:00)\n  67 ３九玉(49)   ( 0:00/00:00:00)\n  68 ２八金打     ( 0:00/00:00:00)\n  69 投了         ( 0:00/00:00:00)\n","ev":[[52,13,"6i7h 8c8d 7g7f 8d8e 8h7g 3c3d 7i8h 9c9d 2g2f 4a3b 9g9f 1c1d"],[-56,14,"8c8d 7g7f 4a3b 2g2f 3c3d 2f2e 8d8e 2e2d 2c2d 2h2d 8e8f 8g8f"],[59,13,"7g7f 4a3b 2g2f 8d8e 8h7g 3c3d 7i8h 9c9d 9g9f 3a4b 7g2b+ 3b2b"],[-20,14,"3c3d 2g2f 8d8e 7g7f 8e8f 8g8f 8b8f 2f2e 4a3b 5i6h 5a5b 2e2d"],[19,14,"2g2f 3c3d 2f2e 2b3c 7g7f 3a4b 8h3c+ 4b3c 7i6h 9c9d 1g1f 7a6b"],[20,13,"8d8e 2g2f 3c3d 2f2e 2b3c 7g7f 3a4b 8h7g 3c7g+ 7h7g 4b3c 1g1f"],[26,13,"2g2f 3c3d 2f2e 2b3c 7g7f 3a4b 8h3c+ 4b3c 7i8h 6c6d 8h7g 7c7d"],[36,14,"8d8e 2g2f 3c3d 2f2e 2b3c 3g3f 7c7d 7g7f 8e8f 8g8f 8b8f 6h7g"],[43,15,"7g7f 3c3d 8h7g 2b7g+ 6h7g 3a4b 2g2f 4b3c 1g1f 1c1d 3g3f 6c6d"],[65,13,"8d8e 2f2e 3c3d 2e2d 2c2d 2h2d 5a5b 2d2h P*2c 1g1f 1c1d 7g7f"],[113,15,"7g7f 3c3d 6h7g 7c7d 3g3f 8d8e 2f2e 8a7c 3h3g 7c6e 7g6f 6c6d"],[-18,14,"3c3d 2f2e 8d8e 2e2d 2c2d 2h2d 1c1d 2d2h P*2c 3h3g 7c7d 7g7f"],[142,14,"7g7f 3c3d 6h7g 8d8e 2f2e 7c7d 2i3g 8a7c 2e2d 2c2d 2h2d 8e8f"],[-41,13,"3c3d 2e2d 2c2d 2h2d 8d8e 3h3g P*2c 2d2h 7c7d 3g4f 8a7c 5g5f"],[39,13,"7g7f 8e8f 8g8f 8b8f 6h7g 8f8c P*8g 3c3d 3h3g 7c7d 5g5f 8a7c"],[-3,13,"3c3d 5i6i 7b6c 3g4f 6a5b 2e2d 2c2d 2h2d 8e8f 8g8f P*8e 8f8e"],[83,13,"3g4f 3c3d 2i3g 2b3c 5i6i 3a2b 5g5f 8e8f 8g8f 8b8f P*8g 8f8b"],[-42,13,"3c3d 3g4f 7b6c 5f5e 4c4d 7g7f 6a5b 5i6i 3b3c 3f3e 3a3b 6h7g"],[119,13,"7g7f 8e8f 8g8f 8b8f 3g4f 3c3d 5f5e 4c4d P*8g 8f7f 5i6i 6c5b"],[98,15,"3c3d 2e2d 2c2d 2h2d 8e8f 8g8f P*2c 2d2h 8b8f P*8g 8f8b 3g4f"],[-63,14,"8g8f 3c3d 3g4f 6c7d 7g7f 2b8h+ 7h8h 8b8f P*8g 8f8b 8i7g 3a2b"],[62,13,"3c3d 3g4f 6c7d 7g7f 2b8h+ 7h8h 8b8f P*8g 8f8b 8i7g 3a2b 3f3e"],[-47,13,"3g4f 6c7d 7g7f 2b8h+ 7h8h 8b8f P*8g 8f8b 8i7g 3a2b 3f3e 3d3e"],[78,15,"6c7d 7g7f 2b8h+ 7h8h 8b8f P*8g 8f8b 8i7g 3a2b 3f3e 3d3e 4f3e"],[-67,14,"7g7f 2b8h+ 7h8h 8b8f P*8g 8f8b 8i7g 3a2b 3f3e 3d3e 4f3e P*3h"],[545,15,"7d7e 8h9g 9d9e 9f9e 9a9e P*9f P*8h 2e2d 2c2d P*2e 8h8i+ 2e2d"],[-413,12,"7g7f 2b8h+ 8g8h 9e9f 6h7g 3a2b 3f3e 3d3e 5i6i 2b3c 4f3e P*8e"],[523,15,"7d7e 8h9g 9a9e P*9f P*8h 2e2d 2c2d P*2e 8h8i+ 2e2d P*2f 2h2f"],[-627,14,"8h9g 9a9e P*9f P*8h 9f9e 8h8i+ 9e9d 8i9i 9d9c+ 8a9c P*9d 9c8e"],[588,15,"9a9e P*9f P*8h 9f9e 8h8i+ L*8e 7e8d 8e8d 8b8d 8g9f 8i9i 8f8e"],[-554,15,"P*9f P*8h 9f9e 8h8i+ L*8e 7e8d 8e8d 8b8d 8g9f 8i9i 8f8e 8d8b"],[576,15,"P*8h 9f9e 8h8i+ L*8e 7e8d 8g9f 8i9i 8e8d 8b8d 8f8e 8d8b 9g6d"],[-629,14,"9f9e 8h8i+ L*8e 7e8d 8g9f 8i9i 8e8d 8b8d 8f8e 8d8b 9g6d 6a5b"],[537,14,"2c2d P*2e 8h8i+ 2e2d P*2f 2h2f 8i8h 9g8h 7e8f P*8c 8b8c P*8d"],[-662,13,"P*2e 8h8i+ 2e2d P*2f 2h2f 8i8h 9g8h 7e8f 8g8f 2b4d 2f2e 8b8f"],[1140,11,"8h8i+ 9f9e 8i9i 8f8e P*8f 9g8f 7e8f 8g8f 9i9h L*8d 8b5b 8d8a+"],[-917,12,"8g9f 8h8i+ P*2e 8i9i 8f8e P*8f L*8d 7e8d 8e8d 8f8g+ 9g6d 8g7g"],[1166,9,"6a5b P*2c 2b1c 2i3g 9f9g+ 8i9g 7e8f L*8e P*8d P*8c 8b8c 3f3e"],[-1083,10,"5f5e 4c4d P*9d 9f9g+ 8i9g 7e8f P*8g 8f9e 2i3g P*9f 9d9c+ 8a9c"],[1206,11,"6a5b P*9c 9f9g+ 8h9g P*8h P*2e 2d2e L*2d 2a3c 9c9b+ 8b9b 2d2b+"],[-1193,11,"P*2e 2d2e P*2d 2a1c 2i3g 9f9g+ 8i9g 7e8f L*8e P*8d 3g2e P*2f"],[1232,10,"9f9g+ 8i9g 7e8f P*8g 8f8g+ L*8e P*8d 8h8g 8d8e 2h2d 8e8f 9d9c+"],[-1287,9,"8i9g 7e8f L*8e P*8d 2h2d 8d8e 2d3d 3b2c 3d3e B*2g 4i5i"],[1263,9,"7e8f L*8e P*8d 9d9c+ 8a9c 2i3g P*9f P*9d 8b8c 3g4e 9f9g+ 8h9g"],[-972,11,"9g8e 7e8f P*8g 8f9e 9h9e 8b8e S*8f 8e2e L*2g 2e2g+ 2h2g L*2e"],[1006,13,"8a9c P*9d 8b8f L*8g 8f8g+ 8h8g L*2e 2h4h P*8f 8g8h P*9f 9d9c+"],[-1082,11,"P*9d 8b8f L*8g 8f8g+ 8h8g L*2e 2h4h 2e2i+ R*9b P*8f 8g8h B*2g"],[1136,12,"8b8f L*8g 8f8g+ 8h8g L*2e 2h4h 2e2i+ R*8b P*8f 8g8h B*2g 4i5i"],[-903,11,"9d9c+ 8b8f L*8g 9f9g+ 9h9g 8f5f 6h5g 5f5g+ 4f5g P*8f P*2c 2b3c"],[1249,10,"8b8f L*8g 8f5f 9d9c+ 9f9g+ 8h9g B*6i P*5g 5f5e N*2f 3b3c 3g4f"],[-1224,9,"L*8g 9f9g+ 9h9g 9c8e 9d9c+ 8b8a 8f8e P*8f 8g8f 7e8f N*5e 4c5d"],[1290,9,"P*8g 9d9c+ 8b8f N*5e 8g8h+ 5e4c+ 5b4c B*6c 8h7h 6h5i P*2c 2d2f"],[-1169,10,"P*8g 4c8g+ 8h8g 8f8g+ 9d9c+ 9f9g+ N*5e N*5a L*2f G*3c B*6a 8g8i"],[1142,11,"4c8g+ 8h8g 8f8g+ 9d9c+ 8g9h N*5e L*2c 2d3d 2c2g+ B*6a G*3h 4i5i"],[-1139,10,"8h8g 8f8g+ 9d9c+ 8g9h N*5e G*3c 2d2f P*2e 2f2e P*2d 2e2h 9h8i"],[1595,9,"8g6i 2d2b+ 3b2b 2e2b+ 3a2b 8h7h 6i7h B*2d 2b3c 9d9c+ 8f5f G*5g"],[-1473,9,"8h7h P*2c 2d3d 6e5f 3d3e 2b1c P*8g 1c3e 3f3e 9f9g+ 8g8f P*3f"],[1600,9,"3a2b 2e2b+ 3b2b 8h7h 9f9g+ B*6a N*4e 9h9g 8f5f 3g4h 2b3b P*5g"],[-1605,9,"2e2b+ 3b2b 8h7h 9f9g+ 9d9c+ N*4e B*6a 4e3g 2i3g 8f8i+ 7h7i R*2i"],[1616,10,"3b2b 8h7h 9f9g+ B*6a N*4e S*3a 4b5a 6a7b+ 2b3c 9d9c+ 4e3g 2i3g"],[-1613,7,"B*6a R*6i S*5i 3b2b 6a5b+ 4b5b G*6c 5b4c"],[1702,8,"5b5a 2b3b 6e3b G*7i 8h9h+ B*2d L*3c 9d9c+ 9f9g+ N*6c G*2g"],[-1745,7,"2b3b 6e3b G*7i 8h9h+ 5h4h S*2g 7g7f L*4e B*7c 5a4b 7f7e 9f9g+"],[1865,7,"R*2h B*7c 5b6b 7c6b+ 5a6b G*3h 2h2i+ 4h3i 8h8i+ 6h5i S*4h 4i4h"],[-1828,7,"6h5i R*2h B*3h S*2g 3h2g G*2f 2g3h 3b2b 4h3i 9f9g+ 3i2h"],[31989,14,"8i6i+ 4h5i B*2g 4i4h R*3h 4h5g G*6f 6g6f 7e6f 5g4f S*4e"],[-1989,5,"5h5i 2g2i+ 4i5h N*4e 2b3a S*5g 6h5g 8i6i+ 5i6i 4e5g+ 5h5g 3b3a"],[31993,14,"G*2h 3i4i 8i6i+ 4h5i S*3h 4i4h B*3i"],[-31994,17,"3i4i 8i6i+ 4h5i S*3h 4i4h B*3i"]]};
+const el=(t,p={},...c)=>{const e=document.createElement(t);for(const k in p)k in e?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...c.filter(x=>x!=null));return e};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('kansousen.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('kansousen.'+k,JSON.stringify(v));return true}catch{return false}}};
+const MATE=31753,other=c=>c==='black'?'white':'black',mark=c=>c==='black'?'▲':'△';
+let G=null,ply=0,V=null,side='black',sel=null,shown=false,token=0;
+const cache=new Map();
+
+/* ---------- 棋譜の読み込み ---------- */
+// 途中に読めない手があるときは、その手前までを使う
+const cut=(f,L)=>()=>{for(let n=L.length;n>0;n--){const r=f(L.slice(0,n).join('\n'));if(!(r instanceof Error)){r.cut=n<L.length;return r}}return Error()};
+function parse(raw){
+  let t=raw.replace(/\r\n?/g,'\n').replace(/^\uFEFF/,'').trim();
+  if(/^https?:\/\/\S+$/.test(t))throw Error('リンクだけでは読めません。棋譜の本文をコピーして貼ってください。');
+  const tries=[];
+  if(/(^|[\n,])[+-]\d{4}[A-Z]{2}/.test(t)){
+    let L=t.split('\n');const i=L.findIndex(l=>/^(V\d|N[+-]|['$]|P[I1-9+-]|[+-](\d{4}|$))/.test(l));L=L.slice(Math.max(i,0));
+    if(!L.some(l=>/^P[I1]/.test(l))){const k=L.findIndex(l=>/^[+-]/.test(l));L.splice(k,0,'PI');if(/^[+-]\d/.test(L[k+1]))L.splice(k+1,0,L[k+1][0])}
+    tries.push(cut(S.importCSA,L));
+  }
+  if(/^\s*\d+\s+\S/m.test(t))tries.push(cut(S.importKIF,t.split('\n')));
+  if(/[▲△☗☖▽▼]/.test(t))tries.push(()=>S.importKI2(t));
+  if(/(startpos|sfen|moves|^[1-9][a-i][1-9][a-i])/.test(t))tries.push(()=>S.Record.newByUSI(/^[1-9]/.test(t)?'position startpos moves '+t:t));
+  let best=null;
+  for(const f of tries){try{const r=f();if(!(r instanceof Error)){const n=r.moves.filter(m=>m.move instanceof S.Move).length;if(n&&(!best||n>best.n))best={r,n}}}catch{}}
+  if(!best)throw Error('棋譜として読めませんでした。棋譜の全文をコピーして貼り直してください。');
+  const r=best.r;r.goto(0);
+  const p=r.initialPosition.clone(),init=p.sfen,g={init,usi:[],pos:[init],col:[p.color],txt:[],end:null};let last;
+  for(const n of r.moves){
+    if(n.move instanceof S.Move){
+      if(!p.isValidMove(n.move)){g.end={t:'反則手',w:other(p.color)};break}
+      g.txt.push(mark(p.color)+S.formatMove(p,n.move,{lastMove:last}).replace(/[▲△☗☖▽▼　]/g,''));
+      g.usi.push(n.move.usi);p.doMove(n.move);last=n.move;g.pos.push(p.sfen);g.col.push(p.color);
+    }else if(n.ply>0&&n.move.type!=='start'){
+      const y=n.move.type,c=p.color;
+      g.end={t:S.formatSpecialMove(n.move,c).replace(/^[▲△☗☖▽▼]/,''),w:['resign','timeout','mate','foulLose','loseByDefault'].includes(y)?other(c):['foulWin','enteringOfKing','winByDefault','try'].includes(y)?c:null};
+    }
+  }
+  const m=r.metadata;g.n=g.usi.length;g.cut=r.cut;g.b=S.getBlackPlayerName(m)||'先手';g.w=S.getWhitePlayerName(m)||'後手';g.ev=Array(g.n+1).fill(null);g.kif=S.exportKIF(r);return g;
+}
+
+/* ---------- エンジン ---------- */
+const WSRC="// ES module for browsers and Node. Every call is synchronous; search requires a\n// finite depth (1..64). Use worker.js when the browser must remain responsive.\nclass MiniEngine {\n  static async create(source) {\n    let bytes = source;\n    if (!(source instanceof WebAssembly.Module || source instanceof ArrayBuffer || ArrayBuffer.isView(source))) {\n      const response = await fetch(source);\n      if (!response.ok) throw new Error(`Wasm fetch failed: HTTP ${response.status} ${response.statusText}`);\n      bytes = await response.arrayBuffer();\n    }\n    const loaded = await WebAssembly.instantiate(bytes, {\n      env: { mini_now_ms: () => performance.now() },\n    });\n    return new MiniEngine((loaded.instance ?? loaded).exports);\n  }\n\n  constructor(exports) {\n    this.exports = exports;\n    this.handle = exports.mini_engine_new() >>> 0;\n    if (!this.handle) throw new Error(\"engine allocation failed\");\n  }\n\n  assertAlive() {\n    if (!this.handle) throw new Error(\"engine has been disposed\");\n  }\n\n  readResponse(pointer) {\n    // WebAssembly exposes i32 as signed JS numbers; linear-memory addresses are u32.\n    pointer >>>= 0;\n    if (!pointer) throw new Error(\"engine returned a null response\");\n    try {\n      const memory = new Uint8Array(this.exports.memory.buffer);\n      const end = memory.indexOf(0, pointer);\n      if (end \u003c 0) throw new Error(\"engine returned an unterminated response\");\n      return JSON.parse(new TextDecoder().decode(memory.subarray(pointer, end)));\n    } finally {\n      this.exports.mini_string_free(pointer);\n    }\n  }\n\n  withBytes(bytes, call) {\n    this.assertAlive();\n    const pointer = this.exports.mini_alloc(bytes.length) >>> 0;\n    if (!pointer) throw new Error(\"input allocation failed\");\n    try {\n      // Allocations and engine calls can grow memory; never cache a memory view.\n      new Uint8Array(this.exports.memory.buffer, pointer, bytes.length).set(bytes);\n      return this.readResponse(call(pointer));\n    } finally {\n      this.exports.mini_dealloc(pointer, bytes.length);\n    }\n  }\n\n  request(request) {\n    const bytes = new TextEncoder().encode(JSON.stringify(request) + \"\\0\");\n    return this.withBytes(bytes, pointer => this.exports.mini_engine_request(this.handle, pointer));\n  }\n\n  loadModel(bytes) {\n    const input = bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes;\n    if (!(input instanceof Uint8Array) || input.length === 0) throw new Error(\"model must be nonempty bytes\");\n    return this.withBytes(input, pointer => this.exports.mini_engine_load_model(this.handle, pointer, input.length));\n  }\n\n  stop() {\n    this.assertAlive();\n    this.exports.mini_engine_stop(this.handle);\n  }\n\n  dispose() {\n    if (this.handle) {\n      this.exports.mini_engine_free(this.handle);\n      this.handle = 0;\n    }\n  }\n}\n\n\nlet E;onmessage=async({data:d})=>{const ck=r=>{if(!r.ok)throw Error(r.error);return r.result};\nif(d.wasm){try{E=await MiniEngine.create(d.wasm);ck(E.loadModel(d.model));ck(E.request({command:\"configure\",threads:1,hash_mb:32}));postMessage({ready:1})}catch(e){postMessage({fatal:String(e&&e.message||e)})}return}\nlet r=null;try{ck(E.request({command:\"set_position\",sfen:d.sfen,moves:d.moves}));const x=ck(E.request({command:\"search\",depth:40,movetime_ms:d.ms,multi_pv:1}));r={s:x.score,d:x.depth,pv:x.pv}}catch(e){}postMessage({id:d.id,r})};";
+const TOTAL=13531968;
+let W=null,wid=0;const wait=new Map();
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('kansousen',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=no});
+async function cached(k,v){try{const d=await idb(),s=d.transaction('f',v?'readwrite':'readonly').objectStore('f'),q=v?s.put(v,k):s.get(k);return await new Promise((ok,no)=>{q.onsuccess=()=>ok(q.result);q.onerror=no})}catch{}}
+const got={};
+async function load(name){
+  const c=await cached(name+'@11mini-1');if(c)return c;
+  const r=await fetch(name+'.json');if(!r.ok)throw Error('AIデータを取得できませんでした');
+  let t='';
+  if(r.body){const rd=r.body.getReader(),td=new TextDecoder();for(;;){const{done,value}=await rd.read();if(done)break;t+=td.decode(value,{stream:true});got[name]=t.length;const s=Object.values(got).reduce((a,b)=>a+b,0);eng(`AIを読み込み中 ${Math.min(99,Math.round(s/TOTAL*100))}%（初回だけ約13MB）`)}}else t=await r.text();
+  const b=atob(JSON.parse(t)[0]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+  cached(name+'@11mini-1',u.slice());return u;
+}
+const eng=t=>$('eng').textContent=t;
+const ready=(async()=>{
+  const[wasm,model]=await Promise.all([load('engine'),load('model')]);
+  const u=URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'}));W=new Worker(u);
+  await new Promise((ok,no)=>{W.onerror=e=>no(Error(e.message||'worker'));W.onmessage=({data:d})=>{if(d.ready)ok();else if(d.fatal)no(Error(d.fatal));else{const w=wait.get(d.id);wait.delete(d.id);w&&w(d.r)}};W.postMessage({wasm,model},[wasm.buffer,model.buffer])});
+  eng('AI準備完了');
+})();
+ready.catch(e=>{console.error(e);eng('AIを起動できません');say('AIを起動できませんでした。iOS 16.4以降が必要です。ページを開き直しても直らない場合は教えてください。',1)});
+const search=async(sfen,moves,ms)=>{await ready;const id=++wid;return new Promise(ok=>{wait.set(id,ok);W.postMessage({id,sfen,moves,ms})})};
+
+/* ---------- 解析の順番 ---------- */
+let urgent=null,busy=false,t0=0;
+async function pump(){
+  if(busy)return;busy=true;
+  try{for(;;){
+    if(urgent){const u=urgent;urgent=null;const r=await search(G.init,u.moves,800);if(r){cache.set(u.key,r);render()}continue}
+    const g=G,ms=+$('ms').value;if(!g||g.done)break;
+    let i=g.ev.findIndex(e=>!e),q=100;
+    if(i<0){q=ms;i=g.ev.findIndex(e=>e.ms<ms);if(i<0){g.done=true;finish(g);break}}
+    const r=await search(g.init,g.usi.slice(0,i),q);if(!r){g.ev[i]={s:0,d:0,pv:[],ms:1e9,bad:1};continue}
+    g.ev[i]={...r,ms:q};if(g===G){progress();soon()}
+  }}catch(e){}busy=false;
+}
+let raf=0;const soon=()=>{raf||=requestAnimationFrame(()=>{raf=0;render()})};
+function progress(){
+  const g=G,ms=+$('ms').value,a=g.ev.filter(Boolean).length,b=g.ev.filter(e=>e&&e.ms>=ms).length,N=g.n+1,left=((N-a)*100+(N-b)*ms)/1000;
+  $('bar').hidden=!!g.done;$('bar').firstChild.style.width=(a*100+b*ms)/(N*(100+ms))*100+'%';
+  g.note=g.done?'':a<N?`まず全体を下読み中 ${a}/${N}`:`くわしく解析中 ${b}/${N}　あと約${Math.max(1,Math.ceil(left))}秒`;
+}
+function finish(g){
+  if(g!==G)return;progress();
+  if(!g.touched&&!V&&ply===0){const w=list(side).sort((a,b)=>b.j.loss-a.j.loss)[0];if(w)ply=w.i-1}
+  if(!g.sample){const L=store.get('games',[]).filter(x=>x.kif!==g.kif);L.unshift({kif:g.kif,b:g.b,w:g.w,n:g.n,win:g.end?.w??null,side,at:g.at,ev:g.ev.map(e=>[e.s,e.d,e.pv.slice(0,12).join(' '),e.ms])});while(L.length>30||(!store.set('games',L)&&L.length>1))L.pop();store.set('games',L);hist()}
+  render();
+}
+
+/* ---------- 評価の計算 ---------- */
+const pw=(e,stm,c)=>{if(!e)return null;const p=e.s>MATE?1:e.s<-MATE?0:1/(1+Math.exp(-e.s/600));return stm===c?p:1-p};
+const pct=p=>p==null?'…':Math.round(p*100)+'%';
+function wr(e,stm,c){if(!e)return'…';if(Math.abs(e.s)>MATE){const w=(e.s>0)===(stm===c),n=32000-Math.abs(e.s);return n?w?`勝ち（${n}手詰）`:`負け（${n}手詰）`:w?'勝ち（詰み）':'負け（詰み）'}return pct(pw(e,stm,c))}
+function judge(i){ // i手目（1始まり）
+  const a=G.ev[i-1],b=G.ev[i],c=G.col[i-1];if(!a||!b||a.bad||b.bad)return null;
+  if(a.pv[0]===G.usi[i-1])return{loss:0,k:''};
+  const loss=Math.max(0,pw(a,c,c)-pw(b,other(c),c)),miss=a.s>MATE&&!(b.s<-MATE);
+  return{loss,miss,k:miss&&loss<.2?'詰み逃し':loss>=.2?'悪手':loss>=.1?'疑問手':''};
+}
+const list=c=>G.usi.map((_,k)=>({i:k+1,j:judge(k+1)})).filter(x=>x.j?.k&&G.col[x.i-1]===c);
+
+/* ---------- 表示 ---------- */
+function say(t,err){const m=$('msg');m.hidden=!t;m.textContent=t||'';m.className=err?'err':''}
+const cur=()=>{ // 今見ている局面
+  if(!V)return{pos:G.pos[ply],e:G.ev[ply],c:G.col[ply],last:G.usi[ply-1]};
+  const mv=V.m.slice(0,V.i),p=S.Position.newBySFEN(G.pos[V.base]);for(const u of mv)p.doMove(p.createMoveByUSI(u));
+  const key=[...G.usi.slice(0,V.base),...mv].join(' ');
+  return{pos:p.sfen,e:V.i?cache.get(key):G.ev[V.base],c:p.color,last:mv.at(-1)??G.usi[V.base-1],key,mv};
+};
+const mvName=(sfen,usi)=>{const p=S.Position.newBySFEN(sfen),m=p.createMoveByUSI(usi);return m?mark(p.color)+S.formatMove(p,m).replace(/^[▲△☗☖▽▼]/,''):usi};
+function names(sfen,pv){const p=S.Position.newBySFEN(sfen),o=[];let last;for(const u of pv){const m=p.createMoveByUSI(u);if(!m||!p.isValidMove(m))break;o.push(mark(p.color)+S.formatMove(p,m,{lastMove:last}).replace(/[▲△☗☖▽▼　]/g,''));p.doMove(m);last=m}return o}
+function render(){
+  if(!G)return;const s=cur(),p=S.Position.newBySFEN(s.pos),flip=side==='white',mine=list(side);
+  if(V&&V.i&&!s.e){urgent={key:s.key,moves:s.key.split(' ')};pump()}
+  // 見出し
+  const worst=[...mine].sort((a,b)=>b.j.loss-a.j.loss)[0],full=G.ev.every(Boolean);
+  $('head').textContent=!full?'解析しています':worst?`分かれ目は${worst.i}手目の${G.txt[worst.i-1]}`:'大きな悪手はありません';
+  const res=G.end?(G.end.w?(G.end.w===side?'勝ち':'負け'):'引き分け')+`（${G.end.t}）`:'';
+  $('sub').textContent=[G.sample&&'見本の棋譜（AIが作ったもの）',`全${G.n}手`,res,G.cut&&'（この先の手は読めませんでした）',G.note].filter(Boolean).join('　');
+  for(const[b,c,n]of[['sb','black',G.b],['sw','white',G.w]]){$(b).textContent=(side===c?'自分 ':'')+mark(c)+n;$(b).setAttribute('aria-pressed',side===c)}
+  graph(mine);board(p,s,flip);card(s);
+  // 悪手一覧
+  $('bads').replaceChildren(...(mine.length?[...mine].sort((a,b)=>b.j.loss-a.j.loss).slice(0,8).map(({i,j})=>el('button',{className:'row',onclick:()=>jump(i-1)},el('span',{},i+'手目'),el('span',{},el('strong',{className:'min'},G.txt[i-1]),$('hide').checked?null:el('small',{},'最善は'+mvName(G.pos[i-1],G.ev[i-1].pv[0]))),el('em',{},j.k,el('br'),j.miss?'':`−${Math.round(j.loss*100)}%`))):[el('p',{className:'none'},full?'10%以上勝率を下げた手はありませんでした。':'解析が進むとここに並びます。')]));
+  $('all').replaceChildren(...G.usi.map((_,k)=>{const j=judge(k+1);return el('button',{className:!V&&ply===k+1?'on':'',onclick:()=>jump(k+1,true)},el('span',{},k+1+' '+G.txt[k]),el('i',{},j&&j.loss>=.05?`−${Math.round(j.loss*100)}%`:''))}));
+  const at=V?V.i:ply,mx=V?V.m.length:G.n;$('first').disabled=$('prev').disabled=!at&&!V;$('next').disabled=$('last').disabled=at>=mx;$('bad').disabled=!mine.length;
+}
+function graph(mine){
+  const g=$('graph'),w=g.clientWidth||340,h=104,n=Math.max(1,G.n),X=i=>4+i/n*(w-8),Y=p=>8+(1-p)*(h-16),P=G.ev.map((e,i)=>e&&[X(i),Y(pw(e,G.col[i],side))]).filter(Boolean),at=V?V.base:ply;
+  const line=P.map(q=>q.map(v=>v.toFixed(1)).join()).join(' L'),mid=Y(.5);
+  g.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  g.innerHTML=`<rect x="4" y="8" width="${w-8}" height="${h-16}" fill="var(--paper)"/>`+(P.length?`<path d="M${P[0][0]},${h-8} L${line} L${P.at(-1)[0]},${h-8}Z" fill="var(--ink)" opacity=".88"/>`:'')+`<path d="M4 ${mid}H${w-4}" stroke="var(--red)" stroke-dasharray="4 4"/>`+mine.map(({i})=>G.ev[i]?`<circle cx="${X(i)}" cy="${Y(pw(G.ev[i],G.col[i],side))}" r="5" fill="var(--red)" stroke="var(--paper)" stroke-width="1.5"/>`:'').join('')+`<path d="M${X(at)} 2V${h-2}" stroke="var(--red)" stroke-width="2.5"/>`;
+}
+function board(p,s,flip){
+  const lastSq=s.last?s.last.slice(2,4):'';let can=new Set;
+  if(sel)for(const q of S.Square.all){const m=p.createMove(sel.drop||S.Square.newByUSI(sel.sq),q);if(m&&(p.isValidMove(m)||p.isValidMove(m.withPromote())))can.add(q.usi)}
+  const pc=x=>{const t=S.pieceTypeToStringForBoard(x.type),up=(x.color==='white')!==flip;return el('span',{className:'pc'+(x.type.startsWith('prom')||x.type==='horse'||x.type==='dragon'?' p':'')+(up?' up':'')},x.type==='king'&&x.color==='black'?'玉':x.type==='king'?'王':t.slice(-1))};
+  const o=[];
+  for(let y=0;y<9;y++)for(let x=0;x<9;x++){const f=flip?x+1:9-x,r=flip?9-y:y+1,q=new S.Square(f,r),a=p.board.at(q);
+    o.push(el('button',{className:(q.usi===lastSq?'last ':'')+(sel?.sq===q.usi?'sel ':'')+(can.has(q.usi)?'can':''),'aria-label':`${f}${S.rankToKanji(r)}${a?(a.color==='black'?' 先手 ':' 後手 ')+S.pieceTypeToStringForMove(a.type):''}`,onclick:()=>tap(p,q,a,can)},a?pc(a):null))}
+  $('board').replaceChildren(...o);
+  $('files').replaceChildren(...[...Array(9)].map((_,x)=>el('span',{},flip?x+1:9-x)));$('ranks').replaceChildren(...[...Array(9)].map((_,y)=>el('span',{},S.rankToKanji(flip?9-y:y+1))));
+  for(const[id,c]of[['h1',flip?'black':'white'],['h2',flip?'white':'black']]){const h=p.hand(c),N=[el('b',{},(p.color===c?'● ':'')+mark(c)+(c==='black'?G.b:G.w))];
+    for(const{type,count}of h.counts)if(count)N.push(el('button',{className:sel?.drop===type&&p.color===c?'sel':'','aria-label':'持ち駒 '+S.pieceTypeToStringForMove(type),onclick:()=>{if(p.color!==c)return;sel=sel?.drop===type?null:{drop:type};render()}},pc({type,color:c}),count>1?String(count):''));
+    if(N.length===1)N.push(el('span',{},'持ち駒なし'));$(id).replaceChildren(...N)}
+  // 矢印
+  const hid=$('hide').checked&&!shown,A=[];const xy=u=>{const q=S.Square.newByUSI(u);return[(flip?q.file-.5:9.5-q.file)*10,(flip?9.5-q.rank:q.rank-.5)*97/9]};
+  const arr=(u,col,w)=>{const[tx,ty]=xy(u.slice(2,4));if(u[1]==='*')return`<circle cx="${tx}" cy="${ty}" r="4.6" fill="none" stroke="${col}" stroke-width="${w}"/>`;const[fx,fy]=xy(u.slice(0,2)),d=Math.hypot(tx-fx,ty-fy),ux=(tx-fx)/d,uy=(ty-fy)/d,k=3+w,bx=tx-ux*k,by=ty-uy*k;return`<path d="M${fx} ${fy}L${bx} ${by}" stroke="${col}" stroke-width="${w}"/><path d="M${tx} ${ty}L${bx-uy*k*.7} ${by+ux*k*.7}L${bx+uy*k*.7} ${by-ux*k*.7}Z" fill="${col}"/>`};
+  const act=V?V.m[V.i]:G.usi[ply],bst=s.e?.pv[0];
+  if(!sel){if(act&&act!==bst)A.push(arr(act,'#1b1610cc',1.1));if(bst&&!hid)A.push(arr(bst,'#c4200fdd',1.8))}
+  $('arrows').innerHTML=A.join('');
+}
+function card(s){
+  const at=V?V.base+V.i:ply,hid=$('hide').checked&&!shown,B=[];
+  $('ct').textContent=(at?`${at}手目まで`:'開始局面')+`　自分の勝率 ${wr(s.e,s.c,side)}`;
+  const best=s.e?.pv[0],act=V?null:G.usi[ply],who=s.c;
+  if(best){
+    if(hid)B.push(el('button',{className:'mv best',onclick:()=>{shown=true;render()}},el('span',{},'最善'),el('strong',{className:'min'},'答えを見る'),el('em',{},mark(who)+'の番')));
+    else B.push(el('button',{className:'mv best',onclick:()=>line(s,s.e.pv,1)},el('span',{},act===best?'最善＝実戦':'最善'),el('strong',{className:'min'},mvName(s.pos,best)),el('em',{},wr(s.e,who,who))));
+  }
+  if(act&&act!==best){const j=judge(ply+1),e=G.ev[ply+1];B.push(el('button',{className:'mv',onclick:()=>jump(ply+1,true)},el('span',{},'実戦'),el('strong',{className:'min'},G.txt[ply]),el('em',{},wr(e,other(who),who),j?.k?el('br'):null,j?.k||'')))}
+  if(!s.e)B.push(el('p',{className:'none'},'この局面を解析しています…'));else if(!best)B.push(el('p',{className:'none'},'ここで終局です。'));
+  $('cb').replaceChildren(...B);
+  const base=V?G.pos[V.base]:s.pos,pv=V?V.m:s.e?.pv||[],nm=hid&&!V?[]:names(base,pv).slice(0,V?99:10);
+  $('pv').replaceChildren(...(nm.length?[el('span',{className:'fine'},V?'検討手順 ':'読み筋 '),...nm.map((t,k)=>el('button',{className:V&&V.i===k+1?'on min':'min',onclick:()=>{if(V){V.i=k+1;sel=null;render()}else line(s,pv,k+1)}},t))]:[]));
+  $('vbar').hidden=!V;
+}
+/* ---------- 操作 ---------- */
+function line(s,pv,i){const n=names(s.pos,pv).length;if(V)V={base:V.base,m:[...V.m.slice(0,V.i),...pv.slice(0,n)],i:V.i+i};else V={base:ply,m:pv.slice(0,n),i};sel=null;render()}
+function jump(i,stay){G.touched=true;V=null;sel=null;shown=false;ply=Math.max(0,Math.min(G.n,i));render();if(!stay)$('head').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function step(d){sel=null;if(V){const i=V.i+d;if(i<0||(i===0&&d<0)){const b=V.base;V=null;ply=b}else V.i=Math.min(V.m.length,i);shown=false;render()}else jump(ply+d,true)}
+function play(m){const u=m.usi;sel=null;if(!V&&G.usi[ply]===u)return jump(ply+1,true);if(V&&V.m[V.i]===u)V.i++;else V=V?{base:V.base,m:[...V.m.slice(0,V.i),u],i:V.i+1}:{base:ply,m:[u],i:1};render()}
+function tap(p,q,a,can){
+  if(sel&&can.has(q.usi)){const m=p.createMove(sel.drop||S.Square.newByUSI(sel.sq),q),pm=m.withPromote(),n=p.isValidMove(m),y=!sel.drop&&p.isValidMove(pm);
+    if(n&&y){$('prom').hidden=false;const d=v=>{$('prom').hidden=true;play(v)};$('py').onclick=()=>d(pm);$('pn').onclick=()=>d(m);$('py').focus()}else play(y?pm:m);return}
+  sel=a&&a.color===p.color&&sel?.sq!==q.usi?{sq:q.usi}:null;render();
+}
+function open(g,o={}){
+  G=g;V=null;sel=null;shown=false;urgent=null;ply=o.ply??0;g.at=o.at||Date.now();g.sample=!!o.sample;
+  if(o.ev)o.ev.forEach((e,i)=>{if(i<=g.n)g.ev[i]={s:e[0],d:e[1],pv:e[2]?e[2].split(' '):[],ms:e[3]??800}});
+  const me=store.get('me',null);side=o.side||(me&&me===g.w&&me!==g.b?'white':'black');
+  g.done=g.ev.every(e=>e&&(o.keep||e.ms>=+$('ms').value));
+  if(g.done&&o.ply==null){const w=list(side).sort((a,b)=>b.j.loss-a.j.loss)[0];ply=w?w.i-1:0}
+  progress();render();pump();
+}
+function take(t){
+  if(!t.trim())return;let g;try{g=parse(t)}catch(e){say(e.message,1);return}
+  const me=store.get('me',null),known=me===g.b||me===g.w;
+  $('kifu').value='';$('kifu').blur();say(known?'':'自分の名前を下のボタンで選んでください（次から自動で選びます）');
+  const old=store.get('games',[]).find(x=>x.kif===g.kif);open(g,old?{ev:old.ev,side:old.side,at:old.at}:{});
+}
+function hist(){
+  const L=store.get('games',[]);
+  $('hist').replaceChildren(...(L.length?L.map((x,k)=>el('div',{className:'hist'},el('button',{className:'row',onclick:()=>{try{open(parse(x.kif),{ev:x.ev,side:x.side,at:x.at,keep:1});$('top').scrollIntoView()}catch(e){say(e.message,1)}}},el('span',{},`▲${x.b} △${x.w}`,el('small',{},new Date(x.at).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})+`　${x.n}手`)),el('span',{},x.win?x.win===x.side?'勝ち':'負け':'')),el('button',{className:'x','aria-label':'この棋譜を消す',onclick:()=>{const M=store.get('games',[]);M.splice(k,1);store.set('games',M);hist()}},'×'))):[el('p',{className:'none'},'まだありません。棋譜を貼ると、ここに残ります。')]));
+}
+let deb;$('kifu').addEventListener('input',e=>{clearTimeout(deb);say('');const t=e.target.value;deb=setTimeout(()=>take(t),e.inputType==='insertText'?900:30)});
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const b=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{t=new TextDecoder('shift_jis').decode(b)}e.target.value='';take(t)};
+for(const[b,c]of[['sb','black'],['sw','white']])$(b).onclick=()=>{side=c;if(!G.sample){store.set('me',c==='black'?G.b:G.w);say('');if(G.done)finish(G)}render()};
+$('first').onclick=()=>{if(V){V=null;render()}else jump(0,true)};$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('last').onclick=()=>{if(V){V.i=V.m.length;render()}else jump(G.n,true)};
+$('back').onclick=()=>{V=null;sel=null;render()};
+$('bad').onclick=()=>{const L=list(side),a=V?V.base:ply,x=L.find(x=>x.i-1>a)||L[0];x&&jump(x.i-1,true)};
+$('ms').value=store.get('ms','500');$('ms').onchange=e=>{store.set('ms',e.target.value);G.done=G.ev.every(x=>x&&x.ms>=+e.target.value);progress();render();pump()};
+$('hide').checked=store.get('hide',false);$('hide').onchange=e=>{store.set('hide',e.target.checked);shown=false;render()};
+{const g=$('graph'),go=e=>{const r=g.getBoundingClientRect();const i=Math.round((e.clientX-r.left-4)/(r.width-8)*G.n);if(i!==ply||V)jump(i,true)};let d=false;g.onpointerdown=e=>{d=true;go(e)};g.onpointermove=e=>d&&go(e);addEventListener('pointerup',()=>d=false);addEventListener('pointercancel',()=>d=false);const ro=new ResizeObserver(()=>G&&graph(list(side)));ro.observe(g)}
+addEventListener('keydown',e=>{if(/TEXTAREA|SELECT|INPUT/.test(e.target.tagName))return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1);if(e.key==='Escape')$('prom').hidden=true});
+$('prom').onclick=e=>{if(e.target===$('prom'))$('prom').hidden=true};
+const fromHash=()=>{const m=location.hash.match(/^#k=([\s\S]+)/);if(!m)return;history.replaceState(null,'',location.pathname);let t=m[1];try{t=decodeURIComponent(t)}catch{}take(t)};
+addEventListener('hashchange',fromHash);
+if(navigator.clipboard?.readText){$('clip').hidden=false;$('clip').onclick=async()=>{let t;try{t=await navigator.clipboard.readText()}catch{say('貼り付けが許可されませんでした。下の欄に直接ペーストしてください。',1);return}t.trim()?take(t):say('コピーされた棋譜がありません。',1)}}
+$('addr').textContent=location.origin+location.pathname+'#k=';$('cp').onclick=()=>navigator.clipboard?.writeText($('addr').textContent).then(()=>$('cp').textContent='コピーしました').catch(()=>{});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const boot=d=>{hist();try{if(d?.kif){$('kifu').value=d.txt||'';open(parse(d.kif),{ev:d.ev?.every(Boolean)?d.ev:null,side:d.side,ply:d.ply,sample:d.sample,at:d.at});return}
+  const x=store.get('games',[])[0];if(x){open(parse(x.kif),{ev:x.ev,side:x.side,at:x.at,keep:1});return}}catch(e){console.error(e)}
+  open(parse(SAMPLE.kif),{ev:SAMPLE.ev,side:'black',sample:1,keep:1})};
+const H=window.claude?.hot;H?.snapshot?.(()=>G?{kif:G.kif,ev:G.ev.map(e=>e&&[e.s,e.d,e.pv.join(' '),e.ms]),side,ply,sample:G.sample,at:G.at,txt:$('kifu').value}:{});
+H?.ready?H.ready(boot):boot(H?.data);fromHash();
+}
+</script>
+</body>
+</html>
