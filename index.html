@@ -187,7 +187,9 @@ const ready=(async()=>{
   eng('AI準備完了');
 })();
 ready.catch(e=>{console.error(e);eng('AIを起動できません');say('AIを起動できませんでした。iOS 16.4以降が必要です。ページを開き直しても直らない場合は教えてください。',1)});
-const search=async(sfen,moves,ms)=>{await ready;const id=++wid;return new Promise(ok=>{wait.set(id,ok);W.postMessage({id,sfen,moves,ms})})};
+const search=async(sfen,moves,ms)=>{await ready;const id=++wid;return new Promise(ok=>{wait.set(id,r=>ok(r&&tidy(r,sfen,moves)));W.postMessage({id,sfen,moves,ms})})};
+// 歩・角・飛の不成は、詰みが関わらない限り「成」として示す
+function tidy(r,sfen,moves){if(Math.abs(r.s)>MATE)return r;const p=S.Position.newBySFEN(sfen);for(const u of moves)p.doMove(p.createMoveByUSI(u));const o=[];for(const u of r.pv){let m=p.createMoveByUSI(u);if(!m||!p.isValidMove(m))break;const q=m.withPromote();if(!m.promote&&typeof m.from!=='string'&&['pawn','bishop','rook'].includes(m.pieceType)&&p.isValidMove(q))m=q;o.push(m.usi);p.doMove(m)}return{...r,pv:o}}
 
 /* ---------- 解析の順番 ---------- */
 let urgent=null,busy=false,t0=0;
